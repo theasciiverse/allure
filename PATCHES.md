@@ -46,15 +46,29 @@ stops in a smaller one.
 
 - `cabal.project.asciiverse`: Allure and `./LambdaHack`, LambdaHack with
   `-f -sdl`.
-- `asciiverse/build.sh`: the release build. One static binary, glibc, gmp,
-  zlib and the rest linked in, so players install nothing.
+- `asciiverse/build.sh`: the release build. On Linux x86-64 one static
+  binary, glibc, gmp, zlib and the rest linked in, so players install
+  nothing.
+- Linux ARM64 (from av.4): linked the ordinary way (`LINK=dynamic`), every
+  Haskell library built in but glibc, libgmp and libffi from the system;
+  the static link overflows the small GOT of glibc's `libc.a` there.
+- macOS Intel and ARM (from av.4), each on its own runner (GHC builds no
+  cross compilers), GHC's own link: only the system's libraries, which
+  the build checks.
+- Windows (tried 2026-12-22, not shipped): GHC 9.8.2 from ghcup on
+  windows-2025 fails before Allure, linking `hsc2hs` 0.68.10 (a build
+  tool of a dependency): lld is handed `static` as a file name. Not our
+  options (it happens without any), nor the build folder's name. Next: a
+  different GHC on Windows, or GHC's bundled hsc2hs. LambdaHack's ANSI
+  frontend would also need GHC's native I/O manager there
+  (`-with-rtsopts=--io-manager=native`), as the old one waits for Enter.
 - `asciiverse/cc-static.sh`: the linker GHC uses for that build; it adds
   `-static` for the executable only, since GHC still links shared objects
   for Template Haskell while building the libraries.
 - `asciiverse/xmknod.c`: `__xmknod` for the static link; GHC 9.8.2's
   unix package calls it, and glibc 2.33 on keeps it out of `libc.a`.
 - `.github/workflows/asciiverse-release.yml`: builds Linux x86-64 and
-  ARM64 on Ubuntu 22.04 with GHC 9.8.2, smoke-tests each binary, and
+  ARM64 on Ubuntu 22.04 and macOS Intel and ARM with GHC 9.8.2, smoke-tests each binary, and
   attaches archives and SHA256SUMS to the release.
 - `asciiverse/smoke.py`: the smoke test (80x45, empty HOME, scratch
   `XDG_STATE_HOME`).

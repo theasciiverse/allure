@@ -3,10 +3,12 @@
 # GitHub release (hub/catalog/SCHEMA.md, release.source = "github"). Runs
 # on a pushed v* tag, or by hand for an existing tag.
 #
-# Each archive holds one static Allure binary (asciiverse/build.sh) that
-# plays in the terminal through LambdaHack's ANSI frontend, with no SDL2 and
-# no library needed on the player's machine, plus the game's readme, help
-# and licence. Linux only for now.
+# Each archive holds one Allure binary (asciiverse/build.sh) that plays in
+# the terminal through LambdaHack's ANSI frontend, with no SDL2, plus the
+# game's readme, help and licence. Linux x86-64 is fully static; ARM64
+# needs glibc and the common libgmp (and libffi) from the system; macOS
+# only the system's libraries. Linux x86-64 and ARM64, macOS Intel and ARM
+# (asciiverse/build.sh tells how each is linked); no Windows yet.
 
 name: asciiverse-release
 
@@ -34,14 +36,21 @@ jobs:
       matrix:
         include:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm, link: dynamic }
+          # GHC builds no cross compilers, so each Mac architecture on its own runner
+          - { target: x86_64-apple-darwin, os: macos-15-intel }
+          - { target: aarch64-apple-darwin, os: macos-15 }
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
 
       - name: System libraries
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgmp-dev libffi-dev libnuma-dev zlib1g-dev pkg-config file
 
       - uses: haskell-actions/setup@v2
@@ -62,7 +71,7 @@ jobs:
             ${{ matrix.target }}-${{ env.GHC }}-
 
       - name: Build
-        run: JOBS=2 sh asciiverse/build.sh
+        run: JOBS=2 LINK=${{ matrix.link || 'static' }} sh asciiverse/build.sh
 
       - uses: actions/cache/save@v4
         if: always() && steps.cache.outputs.cache-hit != 'true'
@@ -85,7 +94,7 @@ jobs:
           path: dist/*
 
   # a target that fails to build is left out rather than holding back the
-  # others (ARM64's static link overflows the small GOT of glibc's libc.a)
+  # others
   release:
     needs: build
     if: ${{ !cancelled() }}
